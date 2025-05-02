@@ -1,0 +1,132 @@
+import { createContext, useRef, useState, ReactNode, useContext } from 'react'
+type GameConfigType<ActionArgs = unknown> = {
+  actions?: {
+    [key: string]: (...args: ActionArgs[]) => void
+  }
+}
+
+interface GameContextType {
+  lobby: GameType | null
+  players: PlayersType[] | null
+  round: number
+  gameState: GameStateType
+  newGame: (options: NewGameType) => void
+  startGame: () => void
+  finishGame: () => void
+  nextRound: () => void
+  addPlayer: (player: PlayersType) => void
+  removePlayer: (player: PlayersType) => void
+  addScore: (playerId: string, score: number) => void
+  [key: string]: unknown // Para permitir acciones dinámicas de `gameConfig.actions`
+}
+
+type GameType = {
+  lobbyId: string
+  hostId: string
+  spectators: string[]
+  rounds: number
+}
+
+type GameStateType = 'idle' | 'playing' | 'finished'
+
+type PlayersType = {
+  id: string
+  name: string
+  score: number
+}
+
+type NewGameType = {
+  newLobby?: GameType | null
+  keepPlayers?: boolean | null
+}
+
+export function createGameContext(gameConfig: GameConfigType) {
+  const GameContext = createContext<GameContextType | null>(null)
+
+  // Componente proveedor
+  function GameProvider({ children }: { children: ReactNode }) {
+    const [lobby, setLobby] = useState<GameType | null>(null)
+    const [players, setPlayers] = useState<PlayersType[] | null>(null)
+    const [round, setRound] = useState<number>(0)
+    const gameStateRef = useRef<GameStateType>('idle')
+
+    const newGame = ({ newLobby = null, keepPlayers = true }: NewGameType) => {
+      if (newLobby) setLobby(newLobby)
+      if (keepPlayers === false) setPlayers(null)
+      if (round > 0) setRound(0)
+      gameStateRef.current = 'idle'
+    }
+
+    const startGame = () => {
+      setRound(1)
+      gameStateRef.current = 'playing'
+    }
+
+    const finishGame = () => {
+      if (!lobby) return
+      const rounds = lobby.rounds
+      setRound(rounds + 1)
+      gameStateRef.current = 'finished'
+    }
+
+    const nextRound = () => {
+      setRound((prev) => prev + 1)
+    }
+
+    const addPlayer = (player: PlayersType) => {
+      setPlayers((prevPlayers) => {
+        if (!prevPlayers) return [player]
+        const isRepeated = prevPlayers.some((p) => p.id === player.id)
+        if (isRepeated) return prevPlayers
+        return [...prevPlayers, player]
+      })
+    }
+
+    const removePlayer = (player: PlayersType) => {
+      setPlayers((prevPlayers) => {
+        if (!prevPlayers) return null
+        const newPlayers = prevPlayers.filter((p) => p.id !== player.id)
+        return newPlayers.length > 0 ? newPlayers : null
+      })
+    }
+
+    const addScore = (playerId: string, score: number) => {
+      if (!players) return
+      setPlayers((prevPlayers) => {
+        if (!prevPlayers) return null
+        return prevPlayers.map((p) => (p.id === playerId ? { ...p, score: p.score + score } : p))
+      })
+    }
+
+    // Lógica específica proporcionada por config
+    const gameSpecificActions = gameConfig?.actions || {}
+
+    // Valor del contexto
+    const contextValue: GameContextType = {
+      lobby,
+      players,
+      round,
+      gameState: gameStateRef.current,
+      newGame,
+      startGame,
+      finishGame,
+      nextRound,
+      addPlayer,
+      removePlayer,
+      addScore,
+      ...gameSpecificActions,
+    }
+
+    return <GameContext.Provider value={contextValue}>{children}</GameContext.Provider>
+  }
+  // hook para el contexto
+  function useGameContext() {
+    const context = useContext(GameContext)
+    if (context === null) {
+      throw new Error('useGameContext debe ser usado dentro de un GameProvider')
+    }
+    return context
+  }
+
+  return { useGameContext, GameProvider }
+}

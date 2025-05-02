@@ -24,7 +24,7 @@ export default defineConfig([
       'max-len': [
         'error',
         {
-          code: 100,
+          code: 140,
           //ignorePattern: 'className="[^"]+"',
         },
       ],

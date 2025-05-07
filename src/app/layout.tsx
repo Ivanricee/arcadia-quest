@@ -26,13 +26,13 @@ export default function RootLayout({
   return (
     <ClerkProvider
       localization={{ locale: 'es' }}
-      signInFallbackRedirectUrl={'/registration'}
+      signInFallbackRedirectUrl={'/games'}
       appearance={{
         baseTheme: [dark, neobrutalism],
       }}
     >
-      <html lang="en">
-        <body className={`${geistSans.variable} ${geistMono.variable} antialiased`}>
+      <html lang="en" suppressHydrationWarning={true}>
+        <body className={`${geistSans.variable} ${geistMono.variable} antialiased`} suppressHydrationWarning={true}>
           <header className="flex h-16 items-center justify-end gap-4 p-4">
             <SignedOut>
               <SignInButton mode="modal" />

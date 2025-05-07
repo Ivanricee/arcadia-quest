@@ -1,7 +1,14 @@
 import type { NextConfig } from 'next'
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  reactStrictMode: false,
+  productionBrowserSourceMaps: false,
+
+  turbopack: {
+    resolveAlias: {
+      '@swc/helpers': require.resolve('@swc/helpers'),
+    },
+  },
 }
 
 export default nextConfig

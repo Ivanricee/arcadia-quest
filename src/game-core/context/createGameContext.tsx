@@ -1,11 +1,11 @@
+import { type PlayersType } from '@/types/game'
 import { createContext, useRef, useState, ReactNode, useContext } from 'react'
 type GameConfigType<ActionArgs = unknown> = {
-  actions?: {
+  actions?: (context: GameContextBase) => {
     [key: string]: (...args: ActionArgs[]) => void
   }
 }
-
-interface GameContextType {
+interface GameContextBase {
   lobby: GameType | null
   players: PlayersType[] | null
   round: number
@@ -17,9 +17,12 @@ interface GameContextType {
   addPlayer: (player: PlayersType) => void
   removePlayer: (player: PlayersType) => void
   addScore: (playerId: string, score: number) => void
-  [key: string]: unknown // Para permitir acciones dinámicas de `gameConfig.actions`
 }
-
+type GameContextType<DynamicActions = unknown> = GameContextBase & {
+  actions?: {
+    [key: string]: DynamicActions
+  }
+}
 type GameType = {
   lobbyId: string
   hostId: string
@@ -29,19 +32,13 @@ type GameType = {
 
 type GameStateType = 'idle' | 'playing' | 'finished'
 
-type PlayersType = {
-  id: string
-  name: string
-  score: number
-}
-
 type NewGameType = {
   newLobby?: GameType | null
   keepPlayers?: boolean | null
 }
 
-export function createGameContext(gameConfig: GameConfigType) {
-  const GameContext = createContext<GameContextType | null>(null)
+export function createGameContext<ActionArgs = unknown>(gameConfig: GameConfigType<ActionArgs>) {
+  const GameContext = createContext<GameContextType<ActionArgs> | null>(null as GameContextType<ActionArgs> | null)
 
   // Componente proveedor
   function GameProvider({ children }: { children: ReactNode }) {
@@ -99,10 +96,7 @@ export function createGameContext(gameConfig: GameConfigType) {
     }
 
     // Lógica específica proporcionada por config
-    const gameSpecificActions = gameConfig?.actions || {}
-
-    // Valor del contexto
-    const contextValue: GameContextType = {
+    const contextState = {
       lobby,
       players,
       round,
@@ -114,6 +108,13 @@ export function createGameContext(gameConfig: GameConfigType) {
       addPlayer,
       removePlayer,
       addScore,
+    }
+
+    const gameSpecificActions = gameConfig?.actions?.({ ...contextState }) ?? {}
+
+    // Valor del contexto
+    const contextValue: GameContextType<ActionArgs> = {
+      ...contextState,
       ...gameSpecificActions,
     }
 

@@ -1,28 +1,39 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import usePlayerSessionRestore, { roomTokenType, SessionStateType } from '@/hooks/FirewallBreach/usePlayerSessionRestore'
 import { type PlayersType } from '@/types/game'
 import { createContext, useRef, useState, ReactNode, useContext } from 'react'
-type GameConfigType<ActionArgs = unknown> = {
-  actions?: (context: GameContextBase) => {
-    [key: string]: (...args: ActionArgs[]) => void
-  }
+type saveChannelType = {
+  room: string
+  token: string | null
+  player: PlayersType | null
 }
 interface GameContextBase {
   lobby: GameType | null
   players: PlayersType[] | null
   round: number
   gameState: GameStateType
+  inviteError: string | null
+  storedSession: saveChannelType | null
+  sessionState: SessionStateType
+  setSessionState: (value: SessionStateType) => void
+  storeSession: ({ room, token, player }: saveChannelType) => void
+  getStoredSession: () => { roomToken: roomTokenType; player: PlayersType } | null
+  clearStoreSession: () => void
+  validateSessionInvite: () => Promise<void>
   newGame: (options: NewGameType) => void
   startGame: () => void
   finishGame: () => void
   nextRound: () => void
   addPlayer: (player: PlayersType) => void
-  removePlayer: (player: PlayersType) => void
+  removePlayer: (playerId: string) => void
   addScore: (playerId: string, score: number) => void
 }
-type GameContextType<DynamicActions = unknown> = GameContextBase & {
-  actions?: {
-    [key: string]: DynamicActions
-  }
+
+type GameConfigType<Actions extends Record<string, (...args: any[]) => any>> = {
+  actions?: (context: GameContextBase) => Actions
 }
+
+type GameContextType<Actions = unknown> = GameContextBase & Actions
 type GameType = {
   lobbyId: string
   hostId: string
@@ -37,15 +48,29 @@ type NewGameType = {
   keepPlayers?: boolean | null
 }
 
-export function createGameContext<ActionArgs = unknown>(gameConfig: GameConfigType<ActionArgs>) {
-  const GameContext = createContext<GameContextType<ActionArgs> | null>(null as GameContextType<ActionArgs> | null)
+export function createGameContext<Actions extends Record<string, (...args: any[]) => any>>(gameConfig: GameConfigType<Actions>) {
+  const GameContext = createContext<GameContextType<Actions> | null>(null)
 
   // Componente proveedor
-  function GameProvider({ children }: { children: ReactNode }) {
+  function GameProvider({ children, userId }: { children: ReactNode; userId: string }) {
+    const {
+      storedSession,
+      storeSession,
+      getStoredSession,
+      clearStoreSession,
+      sessionState,
+      setSessionState,
+      inviteError,
+      validateSessionInvite,
+    } = usePlayerSessionRestore(userId)
+
     const [lobby, setLobby] = useState<GameType | null>(null)
     const [players, setPlayers] = useState<PlayersType[] | null>(null)
     const [round, setRound] = useState<number>(0)
     const gameStateRef = useRef<GameStateType>('idle')
+    //check for session restore
+
+    //--
 
     const newGame = ({ newLobby = null, keepPlayers = true }: NewGameType) => {
       if (newLobby) setLobby(newLobby)
@@ -79,10 +104,11 @@ export function createGameContext<ActionArgs = unknown>(gameConfig: GameConfigTy
       })
     }
 
-    const removePlayer = (player: PlayersType) => {
+    const removePlayer = (playerId: string) => {
       setPlayers((prevPlayers) => {
         if (!prevPlayers) return null
-        const newPlayers = prevPlayers.filter((p) => p.id !== player.id)
+        const newPlayers = prevPlayers.filter((p) => p.id !== playerId)
+
         return newPlayers.length > 0 ? newPlayers : null
       })
     }
@@ -101,6 +127,14 @@ export function createGameContext<ActionArgs = unknown>(gameConfig: GameConfigTy
       players,
       round,
       gameState: gameStateRef.current,
+      inviteError,
+      storedSession,
+      sessionState,
+      setSessionState,
+      storeSession,
+      getStoredSession,
+      clearStoreSession,
+      validateSessionInvite,
       newGame,
       startGame,
       finishGame,
@@ -110,13 +144,13 @@ export function createGameContext<ActionArgs = unknown>(gameConfig: GameConfigTy
       addScore,
     }
 
-    const gameSpecificActions = gameConfig?.actions?.({ ...contextState }) ?? {}
+    const gameSpecificActions = gameConfig?.actions?.({ ...contextState }) || {}
 
     // Valor del contexto
-    const contextValue: GameContextType<ActionArgs> = {
+    const contextValue = {
       ...contextState,
-      ...gameSpecificActions,
-    }
+      ...(gameSpecificActions ?? {}),
+    } as GameContextType<Actions>
 
     return <GameContext.Provider value={contextValue}>{children}</GameContext.Provider>
   }

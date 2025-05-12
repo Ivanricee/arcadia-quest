@@ -1,6 +1,11 @@
 import { createGameContext } from '@/game-core/context/createGameContext'
 
-const { GameProvider, useGameContext } = createGameContext<string>({
+// Especificamos el tipo para cada acción individualmente
+type CustomActions = {
+  boostPlayer: (playerId: string) => void
+}
+
+const { GameProvider, useGameContext } = createGameContext<CustomActions>({
   actions: (state) => ({
     boostPlayer: (playerId: string) => {
       const { players } = state
@@ -8,4 +13,5 @@ const { GameProvider, useGameContext } = createGameContext<string>({
     },
   }),
 })
+
 export { GameProvider, useGameContext }

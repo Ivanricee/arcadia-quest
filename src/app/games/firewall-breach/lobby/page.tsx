@@ -5,5 +5,5 @@ import { currentUser } from '@clerk/nextjs/server'
 export default async function LobbyPage() {
   const user = await currentUser()
   if (!user) return <RedirectToSignIn redirectUrl={'/'} />
-  return <Lobby userId={user.id} userName={user.fullName ?? ''} />
+  return <Lobby userId={user.id} userName={user.fullName} />
 }

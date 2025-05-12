@@ -1,44 +1,44 @@
 import { supabaseClient } from '@/lib/supabase'
-import { type PlayersType } from '@/types/game'
 import { RealtimeChannel } from '@supabase/supabase-js'
-import { useSearchParams } from 'next/navigation'
-import { MutableRefObject, useEffect, useRef } from 'react'
+
+import { useEffect, useState } from 'react'
+import useRoom from './useRoom'
+import { useGameContext } from '@/context/firewallBreach/fireWallBreachContext'
 
 interface useChannelProps {
   userId: string
+  userName: string | null
   // onSubscription: () => PlayersType
 }
-type returnType = MutableRefObject<RealtimeChannel | null>
-const cDate = Date.now().toString()
-export default function useChannelSubscription({ userId }: useChannelProps): returnType {
-  //const { addPlayer, players } = useGameContext()
-  const searchParams = useSearchParams()
-  const invite = searchParams.get('invite')
-  const room = `firewallbreach-room-${userId}${cDate}`
-  const channelRef = useRef<RealtimeChannel | null>(null)
+type returnType = {
+  channel: RealtimeChannel | null
+  inviteError: string | null
+  token: string | null
+}
 
+export default function useChannelSubscription({ userId, userName }: useChannelProps): returnType {
+  const { roomData, token, newPlayer } = useRoom(userId, userName)
+  const { sessionState, inviteError } = useGameContext()
+
+  const [channel, setChannel] = useState<RealtimeChannel | null>(null)
   useEffect(() => {
-    const channel = supabaseClient.channel(room, { config: { broadcast: { ack: true } } })
+    let channel: RealtimeChannel | null = null
+    if (inviteError === null && roomData?.room && sessionState.startsWith('RESOLVED')) {
+      channel = supabaseClient.channel(roomData.room, { config: { broadcast: { ack: true } } })
+      channel.subscribe(async (status) => {
+        if (status !== 'SUBSCRIBED') return
 
-    channel.subscribe(async (status) => {
-      if (status !== 'SUBSCRIBED') return
-      const newPlayer = {
-        id: userId,
-        isHost: invite ? false : true,
-        isPlayer: true,
-        name: userId,
-        score: 0,
-      } as PlayersType
+        await channel?.track(newPlayer)
+      })
 
-      await channel.track(newPlayer)
-    })
-    channelRef.current = channel
+      setChannel(channel)
+    }
 
     return () => {
-      channel.unsubscribe()
+      if (channel) channel.unsubscribe()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId])
-  console.log('channel created', channelRef.current)
-  return channelRef
+  }, [userId, roomData?.room, sessionState])
+
+  return { channel, inviteError, token }
 }

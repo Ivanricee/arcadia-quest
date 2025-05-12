@@ -1,13 +1,15 @@
 'use server'
+
 import jwt from 'jsonwebtoken'
 interface CreateToken {
-  inviteCode: string
+  invite: string
 }
-const inviteKey = process.env.INVITE_KEY || ''
+const inviteKey = process.env.JWT_SECRET_KEY || ''
 
-export async function createToken({ inviteCode }: CreateToken) {
+export async function createToken({ invite }: CreateToken) {
   'use server'
-  const token = jwt.sign({ inviteCode }, inviteKey, { expiresIn: '1h' })
+  const token = jwt.sign({ invite }, inviteKey, { expiresIn: '1h' })
+
   return { token }
 }
 
@@ -16,7 +18,10 @@ export async function verifyToken(token: string) {
   try {
     const decodedUriToken = decodeURIComponent(token)
     const decoded = jwt.verify(decodedUriToken, inviteKey)
-    return decoded
+    if (typeof decoded === 'string') {
+      return false
+    }
+    return decoded.invite
   } catch (error) {
     console.log('Error al verificar el token', { error })
     return false
@@ -26,8 +31,8 @@ export async function verifyToken(token: string) {
 export const getRoomFromToken = async (token: string) => {
   const decodedUriToken = decodeURIComponent(token)
   try {
-    const decodedToken = (await jwt.decode(decodedUriToken)) as { inviteCode: string }
-    return decodedToken.inviteCode
+    const decodedToken = (await jwt.decode(decodedUriToken)) as { invite: string }
+    return decodedToken.invite
   } catch (error) {
     console.log(error)
     return null

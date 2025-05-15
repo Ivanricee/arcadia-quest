@@ -9,7 +9,9 @@ export default function FirewallBreachPage() {
       <section>
         <h1>Mostrar descripcion del juego y videos como landing del juego con botn de start game</h1>
         <Button asChild>
-          <Link href={'/games/firewall-breach/lobby'}>Start New Game</Link>
+          <Link href={'/games/firewall-breach/lobby'} replace>
+            Start New Game
+          </Link>
         </Button>
       </section>
     </section>

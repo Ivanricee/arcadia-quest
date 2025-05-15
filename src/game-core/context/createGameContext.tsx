@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import usePlayerSessionRestore, { roomTokenType, SessionStateType } from '@/hooks/FirewallBreach/usePlayerSessionRestore'
 import { type PlayersType } from '@/types/game'
+import { RealtimeChannel } from '@supabase/supabase-js'
 import { createContext, useRef, useState, ReactNode, useContext } from 'react'
 type saveChannelType = {
   room: string
@@ -9,6 +10,8 @@ type saveChannelType = {
 }
 interface GameContextBase {
   lobby: GameType | null
+  channel: RealtimeChannel | null
+  setChannel: (channel: RealtimeChannel | null) => void
   players: PlayersType[] | null
   round: number
   gameState: GameStateType
@@ -34,7 +37,7 @@ type GameConfigType<Actions extends Record<string, (...args: any[]) => any>> = {
 }
 
 type GameContextType<Actions = unknown> = GameContextBase & Actions
-type GameType = {
+export type GameType = {
   lobbyId: string
   hostId: string
   spectators: string[]
@@ -53,6 +56,8 @@ export function createGameContext<Actions extends Record<string, (...args: any[]
 
   // Componente proveedor
   function GameProvider({ children, userId }: { children: ReactNode; userId: string }) {
+    const [lobby, setLobby] = useState<GameType | null>(null)
+    const [channel, setChannel] = useState<RealtimeChannel | null>(null)
     const {
       storedSession,
       storeSession,
@@ -62,15 +67,11 @@ export function createGameContext<Actions extends Record<string, (...args: any[]
       setSessionState,
       inviteError,
       validateSessionInvite,
-    } = usePlayerSessionRestore(userId)
+    } = usePlayerSessionRestore(userId, channel)
 
-    const [lobby, setLobby] = useState<GameType | null>(null)
     const [players, setPlayers] = useState<PlayersType[] | null>(null)
     const [round, setRound] = useState<number>(0)
     const gameStateRef = useRef<GameStateType>('idle')
-    //check for session restore
-
-    //--
 
     const newGame = ({ newLobby = null, keepPlayers = true }: NewGameType) => {
       if (newLobby) setLobby(newLobby)
@@ -114,7 +115,6 @@ export function createGameContext<Actions extends Record<string, (...args: any[]
     }
 
     const addScore = (playerId: string, score: number) => {
-      if (!players) return
       setPlayers((prevPlayers) => {
         if (!prevPlayers) return null
         return prevPlayers.map((p) => (p.id === playerId ? { ...p, score: p.score + score } : p))
@@ -124,6 +124,8 @@ export function createGameContext<Actions extends Record<string, (...args: any[]
     // Lógica específica proporcionada por config
     const contextState = {
       lobby,
+      channel,
+      setChannel,
       players,
       round,
       gameState: gameStateRef.current,

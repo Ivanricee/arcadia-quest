@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react'
 import { PlayersType } from '@/types/game'
 import { getRoomFromToken, verifyToken } from '@/app/actions/invitational-token'
 import { useSearchParams } from 'next/navigation'
+import { RealtimeChannel } from '@supabase/supabase-js'
 
 type saveChannelType = {
   room: string
@@ -11,25 +12,32 @@ type saveChannelType = {
 }
 export type roomTokenType = Omit<saveChannelType, 'player'>
 export type SessionStateType = 'IDLE' | 'PENDING' | 'RESOLVED_STORE' | 'RESOLVED'
-export default function usePlayerSessionRestore(userId: string) {
+export default function usePlayerSessionRestore(userId: string, channel: RealtimeChannel | null) {
   const searchParams = useSearchParams()
   const invite = searchParams.get('invite')
   const [storedSession, setStoredSession] = useState<saveChannelType | null>(null)
   const [sessionState, setSessionState] = useState<SessionStateType>('IDLE')
   const [inviteError, setInviteError] = useState<string | null>(null)
   useEffect(() => {
+    if (channel) return setSessionState('RESOLVED')
     const getStored = async () => {
       const storedGame = getStoredSession()
       //on invitation  validate if valid and against stored session
       //if not stored session create new game
-      if (!storedGame) return setSessionState('RESOLVED_STORE')
-      if (invite) return validateSessionInvite()
+      if (!storedGame) {
+        if (invite) return validateSessionInvite()
+        return setSessionState('RESOLVED_STORE')
+      }
       //get and validate stored session
       const { roomToken, player } = storedGame
 
+      if (invite) {
+        return validateSessionInvite()
+      }
       const validToken = await verifyToken(roomToken.token ?? '')
       if (!validToken) {
         clearStoreSession()
+
         return setSessionState('RESOLVED_STORE')
       }
       //if storage, save data in storedSession
@@ -68,32 +76,48 @@ export default function usePlayerSessionRestore(userId: string) {
     1 si no hay storage crear juego desde invitacion</p> ya automatico
     2 Si es igual en storage entrar sin preguntar nada ni guardar en storage</p> ya automatico
     3 si es diferente en storage preguntar si queire entrar a una nueva invitacion o a la anterior
-     */
+    */
+
+    console.log('paso la verificacion???? ', {})
     if (!invite) return
     const validToken = await verifyToken(invite)
+
     if (validToken === false) {
+      clearStoreSession()
       setSessionState('IDLE')
-      return setInviteError('La invitación no es válida')
+      return setInviteError(
+        '¡Ups! Parece que esta invitación no funciona. Necesitas una invitación válida y actual para unirte al juego. Intenta con otra.'
+      )
     }
 
     const room = await getRoomFromToken(invite)
     if (!room) {
+      clearStoreSession()
       setSessionState('IDLE')
-      return setInviteError('La invitación no es válida')
+      return setInviteError('no existe la room')
     }
 
     const isValidToken = room.startsWith('firewallbreach-room-')
     if (!isValidToken) {
+      clearStoreSession()
       setSessionState('IDLE')
-      return setInviteError('La invitación no es válida')
+      return setInviteError('Room no valida')
     }
 
     const storedSession = localStorage.getItem(`${userId}_session`)
-    const room_token = JSON.parse(storedSession!) as { room: string; token: string }
-    //url token and stored session are the same
-    if (room_token.token === invite) return setSessionState('RESOLVED')
+    if (storedSession) {
+      const room_token = JSON.parse(storedSession) as { room: string; token: string }
+      //url token and stored session are the same
+
+      if (room_token.token === invite) {
+        return setSessionState('RESOLVED')
+      }
+      return setSessionState('PENDING')
+    }
+
     //new invite, solve in ui as pending
-    setSessionState('PENDING')
+
+    setSessionState('RESOLVED_STORE')
     //entra --> resolved
     //crear nuevo --> resolve store para entrar con el nuevo invite room.
   }

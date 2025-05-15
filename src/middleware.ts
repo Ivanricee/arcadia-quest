@@ -1,11 +1,10 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 import { NextResponse } from 'next/server'
 
-const isPublicRoute = createRouteMatcher(['/', '/about'])
+const isPublicRoute = createRouteMatcher('/')
 //const isTenantAdminRoute = createRouteMatcher(['/orgId/(.*)/memberships', '/orgId/(.*)/domain'])
 
 export default clerkMiddleware(async (auth, req) => {
-  console.log('Middleware executed for:', req.nextUrl.pathname)
   const { userId } = await auth()
   const isApiRoute = req.nextUrl.pathname.startsWith('/api')
 

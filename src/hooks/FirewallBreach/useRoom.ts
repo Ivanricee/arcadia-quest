@@ -11,7 +11,7 @@ type roomDataType = {
   player: PlayersType
 }
 export default function useRoom(userId: string, userName: string | null) {
-  const { storedSession, storeSession, sessionState, getStoredSession } = useGameContext()
+  const { storedSession, storeSession, sessionState, getStoredSession, channel } = useGameContext()
   const searchParams = useSearchParams()
   const invite = searchParams.get('invite')
   const [roomData, setRoomData] = useState<roomDataType | null>(null)
@@ -27,6 +27,7 @@ export default function useRoom(userId: string, userName: string | null) {
   } as PlayersType
   useEffect(() => {
     const validateInvite = async () => {
+      if (channel) return
       if (sessionState === 'IDLE' || sessionState === 'PENDING') return
       if (invite) {
         const room = await getRoomFromToken(invite)
@@ -37,6 +38,7 @@ export default function useRoom(userId: string, userName: string | null) {
         }
         //use stored session game
         const storedGame = getStoredSession()
+
         if (!storedGame) return
         const { roomToken, player } = storedGame
         return setRoomData({ player: player, room: roomToken.room })

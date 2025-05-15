@@ -12,7 +12,7 @@ type RoundProps = {
   onFinishGame: () => void
 }
 
-export default function Round({ initialTime, gameState }: RoundProps) {
+export default function Round({ initialTime, gameState, onFinishGame }: RoundProps) {
   const { broadcastEvent, onEvent } = useBroadcast()
   const [completeRound, setCompleteRound] = useState<boolean>(false)
   const { round, lobby, nextRound, finishGame, addScore, players } = useGameContext()
@@ -37,6 +37,7 @@ export default function Round({ initialTime, gameState }: RoundProps) {
         boost: [],
         punishments: [],
       })
+      //guardar en storage
       setWaitingNextRound(true)
       setWaitingTimer(2)
       return
@@ -56,6 +57,7 @@ export default function Round({ initialTime, gameState }: RoundProps) {
       if (round === lobby?.rounds) {
         finishGame()
         console.log('Fin del juego', players)
+        //onFinishGame()
 
         //dispara el onFinishGame
       } else {

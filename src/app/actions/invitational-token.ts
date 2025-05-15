@@ -18,12 +18,18 @@ export async function verifyToken(token: string) {
   try {
     const decodedUriToken = decodeURIComponent(token)
     const decoded = jwt.verify(decodedUriToken, inviteKey)
+
     if (typeof decoded === 'string') {
       return false
     }
+
     return decoded.invite
   } catch (error) {
-    console.log('Error al verificar el token', { error })
+    if (error instanceof Error) {
+      console.log('Error al verificar el token', error.name)
+    } else {
+      console.log('Error al verificar el token', error)
+    }
     return false
   }
 }

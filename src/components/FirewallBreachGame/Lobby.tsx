@@ -6,29 +6,34 @@ import { Button } from '../ui/button'
 import { copyToClipboard } from '@/lib/utils'
 import { useGameContext } from '@/context/firewallBreach/fireWallBreachContext'
 import { useSearchParams } from 'next/navigation'
-//import { useState } from 'react'
+
+import StartGame from './StartGame'
+import usePlayerStatusCheck from '@/hooks/FirewallBreach/usePlayerStatusCheck'
 
 interface LobbyProps {
   userId: string
   userName: string | null
 }
+
 const urlBase = 'http://localhost:3000/games/firewall-breach/lobby?invite='
+
 export default function Lobby({ userId, userName }: LobbyProps) {
   const searchParams = useSearchParams()
   const invite = searchParams.get('invite')
+
   const { players, sessionState, setSessionState, clearStoreSession } = useGameContext()
-  const { channel, inviteError, token } = useChannelSubscription({ userId, userName })
-  usePresence(channel)
+  const { inviteError, token } = useChannelSubscription({ userId, userName })
+  usePresence(userId)
+  const { gameState } = usePlayerStatusCheck()
+
   const createNewGame = () => {
     clearStoreSession()
-    console.log('ÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑÑ')
-
     setSessionState('RESOLVED_STORE')
   }
+
   if (inviteError) {
     return <div>{inviteError}</div>
   }
-  console.log({ invite })
 
   if (sessionState === 'PENDING') {
     return (
@@ -43,14 +48,12 @@ export default function Lobby({ userId, userName }: LobbyProps) {
       </section>
     )
   }
-  /*<h1>
-    clearstoreSession no deberia crear una nueva sesion ya que cuando se termina la partida solo debe borrar el localstorage sin crear algo
-    que ya no deberia existir
-  </h1>*/
-
-  //const url = `${urlBase}${encodeURIComponent(token ?? '').replace(/\./g, '%2E')}`
 
   if (sessionState.startsWith('RESOLVED')) {
+    if (!gameState.currentPlayer && gameState.hasMaxPlayers) {
+      return <h1>No puedes entrar a la partida ya que el lobby está lleno</h1>
+    }
+
     return (
       <div className="h-dvh w-full">
         {token && (
@@ -59,8 +62,8 @@ export default function Lobby({ userId, userName }: LobbyProps) {
             <Button onClick={() => copyToClipboard(`${urlBase}${token}`)}>Copy invite</Button>
           </div>
         )}
-        si no hay invide ssala de espera da clic en readyy cuando este completo el lobby
-        <div className=" bg-slate-900 text-lime-200">Lobby {userId}</div>
+        <StartGame />
+
         {players && (
           <section className="w-full bg-amber-700 text-lime-200">
             <h1 className="text-2xl">Players</h1>

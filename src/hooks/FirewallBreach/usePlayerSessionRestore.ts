@@ -66,6 +66,14 @@ export default function usePlayerSessionRestore(userId: string, channel: Realtim
       localStorage.setItem(`${userId}_player`, JSON.stringify(player))
     }
   }
+  const updateStoredScore = (playerId: string, score: number, clean: boolean = false) => {
+    const storedPlayer = localStorage.getItem(`${userId}_player`)
+    if (!storedPlayer) return
+    const player = JSON.parse(storedPlayer) as Omit<PlayersType, 'isCurrentPlayer'>
+    const updatedPlayer = { ...player, score: clean ? 0 : player.score + score }
+    if (player.id !== playerId) return
+    localStorage.setItem(`${userId}_player`, JSON.stringify(updatedPlayer))
+  }
   const clearStoreSession = () => {
     localStorage.removeItem(`${userId}_session`)
     localStorage.removeItem(`${userId}_player`)
@@ -77,8 +85,6 @@ export default function usePlayerSessionRestore(userId: string, channel: Realtim
     2 Si es igual en storage entrar sin preguntar nada ni guardar en storage</p> ya automatico
     3 si es diferente en storage preguntar si queire entrar a una nueva invitacion o a la anterior
     */
-
-    console.log('paso la verificacion???? ', {})
     if (!invite) return
     const validToken = await verifyToken(invite)
 
@@ -124,6 +130,7 @@ export default function usePlayerSessionRestore(userId: string, channel: Realtim
   return {
     storedSession,
     storeSession,
+    updateStoredScore,
     getStoredSession,
     clearStoreSession,
     sessionState,

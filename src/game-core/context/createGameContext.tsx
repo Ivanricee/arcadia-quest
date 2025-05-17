@@ -30,6 +30,8 @@ interface GameContextBase {
   addPlayer: (player: PlayersType) => void
   removePlayer: (playerId: string) => void
   addScore: (playerId: string, score: number) => void
+  tableBoard: TableBoardType[] | null
+  createTableBoard: (players: PlayersType[] | null) => void
 }
 
 type GameConfigType<Actions extends Record<string, (...args: any[]) => any>> = {
@@ -50,19 +52,25 @@ type NewGameType = {
   newLobby?: GameType | null
   keepPlayers?: boolean | null
 }
-
+type TableBoardType = {
+  playerId: string
+  name: string
+  score: number
+}
 export function createGameContext<Actions extends Record<string, (...args: any[]) => any>>(gameConfig: GameConfigType<Actions>) {
   const GameContext = createContext<GameContextType<Actions> | null>(null)
 
   // Componente proveedor
   function GameProvider({ children, userId }: { children: ReactNode; userId: string }) {
     const [lobby, setLobby] = useState<GameType | null>(null)
+    const [tableBoard, setTableBoard] = useState<TableBoardType[] | null>(null)
     const [channel, setChannel] = useState<RealtimeChannel | null>(null)
     const {
       storedSession,
       storeSession,
       getStoredSession,
       clearStoreSession,
+      updateStoredScore,
       sessionState,
       setSessionState,
       inviteError,
@@ -74,9 +82,10 @@ export function createGameContext<Actions extends Record<string, (...args: any[]
     const gameStateRef = useRef<GameStateType>('idle')
 
     const newGame = ({ newLobby = null, keepPlayers = true }: NewGameType) => {
-      if (newLobby) setLobby(newLobby)
+      setLobby(newLobby)
       if (keepPlayers === false) setPlayers(null)
       if (round > 0) setRound(0)
+
       gameStateRef.current = 'idle'
     }
 
@@ -115,13 +124,33 @@ export function createGameContext<Actions extends Record<string, (...args: any[]
     }
 
     const addScore = (playerId: string, score: number) => {
+      updateStoredScore(playerId, score)
       setPlayers((prevPlayers) => {
         if (!prevPlayers) return null
         return prevPlayers.map((p) => (p.id === playerId ? { ...p, score: p.score + score } : p))
       })
     }
+    const createTableBoard = (players: PlayersType[] | null) => {
+      if (!players) return
+      const tableBoard = [] as TableBoardType[]
+      let currentPlayerId: string | null = null
+      const initilizePlayers = players.map((player) => {
+        if (player.isCurrentPlayer) currentPlayerId = player.id
+        tableBoard.push({
+          playerId: player.id,
+          name: player.name,
+          score: player.score,
+        })
+        return { ...player, score: 0 }
+      })
+      //initialize store player with score 0
+      if (currentPlayerId) updateStoredScore(currentPlayerId, 0, true)
+      //create table board with all players scores
+      setTableBoard(tableBoard)
+      //set players with score 0
+      setPlayers(initilizePlayers)
+    }
 
-    // Lógica específica proporcionada por config
     const contextState = {
       lobby,
       channel,
@@ -144,6 +173,8 @@ export function createGameContext<Actions extends Record<string, (...args: any[]
       addPlayer,
       removePlayer,
       addScore,
+      tableBoard,
+      createTableBoard,
     }
 
     const gameSpecificActions = gameConfig?.actions?.({ ...contextState }) || {}

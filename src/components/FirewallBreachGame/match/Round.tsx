@@ -15,7 +15,7 @@ type RoundProps = {
 export default function Round({ initialTime, gameState, onFinishGame }: RoundProps) {
   const { broadcastEvent, onEvent } = useBroadcast()
   const [completeRound, setCompleteRound] = useState<boolean>(false)
-  const { round, lobby, nextRound, finishGame, addScore, players } = useGameContext()
+  const { round, lobby, nextRound, finishGame, addScore, players, createTableBoard, newGame } = useGameContext()
   const [score, setScore] = useState<number>(5)
   // Timer principal
   const [timer, setTimer] = useState<number>(initialTime)
@@ -26,9 +26,7 @@ export default function Round({ initialTime, gameState, onFinishGame }: RoundPro
 
   // Maneja el timer principal
   useEffect(() => {
-    console.log('completeRound', completeRound)
     if (waitingNextRound) return
-
     if (timer <= 0) {
       console.log('round terminado', { score, round, players })
       broadcastEvent('score-boost', {
@@ -55,9 +53,12 @@ export default function Round({ initialTime, gameState, onFinishGame }: RoundPro
     if (waitingTimer <= 0) {
       // ir al siguiente round
       if (round === lobby?.rounds) {
+        createTableBoard(players)
         finishGame()
         console.log('Fin del juego', players)
-        //onFinishGame()
+        //terminar lobby con players
+        newGame({ newLobby: null, keepPlayers: true })
+        onFinishGame()
 
         //dispara el onFinishGame
       } else {
@@ -103,7 +104,6 @@ export default function Round({ initialTime, gameState, onFinishGame }: RoundPro
       </Button>
       {waitingNextRound && (
         <div>
-          {' '}
           <section>La siguiente partida iniciará en {waitingTimer}s</section>
         </div>
       )}

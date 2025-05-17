@@ -1,5 +1,5 @@
 import { Button } from '../ui/button'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import useBroadcast from '@/hooks/FirewallBreach/useBroadcast'
 import { useGameContext } from '@/context/firewallBreach/fireWallBreachContext'
@@ -17,7 +17,8 @@ export default function StartGame() {
   const { lobbyId, rounds, minPlayers } = GAMECONFIG
   const { gameState } = usePlayerStatusCheck()
   const isHost = gameState.currentPlayer?.isHost ?? false
-  const onStartGame = () => {
+
+  const onStartGame = useCallback(() => {
     const matchPath = isHost ? '/games/firewall-breach/match' : `/games/firewall-breach/match?invite=${invite}`
     const newLobby = {
       lobbyId,
@@ -35,17 +36,20 @@ export default function StartGame() {
 
       if (timeLeft <= 0) {
         clearInterval(interval) // Detener el temporizador
+        console.log('entro aqui?')
+
         router.replace(matchPath)
       }
     }, 1000)
-  }
+  }, [isHost])
   useEffect(() => {
-    onEvent('start-game', () => onStartGame())
-  }, [])
+    onEvent('start-game', onStartGame)
+  }, [isHost])
 
   if (!gameState.hasMinPlayers) {
     return <h2>Se requieren al menos {minPlayers} participantes para activar el protocolo de inicio.</h2>
   }
+  console.log('ishost', isHost)
 
   if (gameState.currentPlayer?.isHost) {
     const shouldDisableButton = gameState.hasMinPlayers && countdown !== null
@@ -55,9 +59,11 @@ export default function StartGame() {
           <h2>Requisitos cumplidos: Protocolo LISTO. Ejecutar secuencia de inicio.</h2>
         )}
         {gameState.hasMaxPlayers && <h2>Requisitos ÓPTIMOS: Protocolo LISTO. Ejecutar secuencia de inicio.</h2>}
-        <Button disabled={shouldDisableButton} onClick={async () => await broadcastEvent('start-game')}>
-          ACTIVAR PROTOCOLO
-        </Button>
+        {isHost && !invite && (
+          <Button disabled={shouldDisableButton} onClick={async () => await broadcastEvent('start-game')}>
+            ACTIVAR PROTOCOLO
+          </Button>
+        )}
         {countdown !== null && <h3>Iniciando en {countdown}...</h3>}
       </div>
     )

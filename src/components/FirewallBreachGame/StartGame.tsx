@@ -17,7 +17,6 @@ export default function StartGame() {
   const { lobbyId, rounds, minPlayers } = GAMECONFIG
   const { gameState } = usePlayerStatusCheck()
   const isHost = gameState.currentPlayer?.isHost ?? false
-
   const onStartGame = useCallback(() => {
     const matchPath = isHost ? '/games/firewall-breach/match' : `/games/firewall-breach/match?invite=${invite}`
     const newLobby = {
@@ -36,8 +35,6 @@ export default function StartGame() {
 
       if (timeLeft <= 0) {
         clearInterval(interval) // Detener el temporizador
-        console.log('entro aqui?')
-
         router.replace(matchPath)
       }
     }, 1000)
@@ -49,7 +46,6 @@ export default function StartGame() {
   if (!gameState.hasMinPlayers) {
     return <h2>Se requieren al menos {minPlayers} participantes para activar el protocolo de inicio.</h2>
   }
-  console.log('ishost', isHost)
 
   if (gameState.currentPlayer?.isHost) {
     const shouldDisableButton = gameState.hasMinPlayers && countdown !== null

@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/exhaustive-deps */
 import { Button } from '../ui/button'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -14,7 +15,7 @@ export default function StartGame() {
   const searchParams = useSearchParams()
   const invite = searchParams.get('invite')
   const router = useRouter() // Inicializar el router
-  const { lobbyId, rounds, minPlayers } = GAMECONFIG
+  const { lobbyId, totalRounds, minPlayers } = GAMECONFIG
   const { gameState } = usePlayerStatusCheck()
   const isHost = gameState.currentPlayer?.isHost ?? false
   const onStartGame = useCallback(() => {
@@ -23,7 +24,7 @@ export default function StartGame() {
       lobbyId,
       hostId: gameState.hostPlayer?.id,
       spectators: [],
-      rounds,
+      totalRounds,
     } as GameType
     newGame({ newLobby, keepPlayers: true }) // Crear una nueva partida
     startGame()

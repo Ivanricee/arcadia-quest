@@ -43,7 +43,7 @@ export type GameType = {
   lobbyId: string
   hostId: string
   spectators: string[]
-  rounds: number
+  totalRounds: number
 }
 
 type GameStateType = 'idle' | 'playing' | 'finished'
@@ -96,7 +96,7 @@ export function createGameContext<Actions extends Record<string, (...args: any[]
 
     const finishGame = () => {
       if (!lobby) return
-      const rounds = lobby.rounds
+      const rounds = lobby.totalRounds
       setRound(rounds + 1)
       gameStateRef.current = 'finished'
     }

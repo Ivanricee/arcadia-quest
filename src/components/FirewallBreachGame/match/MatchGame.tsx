@@ -28,8 +28,6 @@ export default function MatchGame({ userId, userName }: MatchProps) {
 
   useEffect(() => {
     if (!lobby && gameState.hostPlayer) {
-      console.log('vvvvvvvvvvvvvvvvvvvvvvvvvvvv')
-
       const newLobby = {
         lobbyId,
         hostId: gameState.hostPlayer?.id,

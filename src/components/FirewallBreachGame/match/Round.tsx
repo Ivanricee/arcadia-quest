@@ -1,110 +1,96 @@
-import { Button } from '@/components/ui/button'
+/* eslint-disable react-hooks/exhaustive-deps */
+
 import { useGameContext } from '@/context/firewallBreach/fireWallBreachContext'
-import useBroadcast, { BroadcastPayload, Handler } from '@/hooks/FirewallBreach/useBroadcast'
 import { GameStateType } from '@/hooks/FirewallBreach/usePlayerStatusCheck'
-import { PlayersType } from '@/types/game'
+
 import { useEffect, useState } from 'react'
+import RenderMiniGame from './miniGames/RenderMiniGame'
+import { GAMECONFIG } from '@/app/games/firewall-breach/_config'
+import { Button } from '@/components/ui/button'
 
 type RoundProps = {
-  players: PlayersType[] | null
-  initialTime: number
   gameState: GameStateType
   onFinishGame: () => void
 }
 
-export default function Round({ initialTime, gameState, onFinishGame }: RoundProps) {
-  const { broadcastEvent, onEvent } = useBroadcast()
-  const [completeRound, setCompleteRound] = useState<boolean>(false)
-  const { round, lobby, nextRound, finishGame, addScore, players, createTableBoard, newGame } = useGameContext()
-  const [score, setScore] = useState<number>(5)
-  // Timer principal
-  const [timer, setTimer] = useState<number>(initialTime)
-  // Timer de espera entre rondas
-  const [waitingTimer, setWaitingTimer] = useState<number | null>(null)
-  // Estado para saber si estamos esperando la siguiente ronda
-  const [waitingNextRound, setWaitingNextRound] = useState<boolean>(false)
+export default function Round({ gameState, onFinishGame }: RoundProps) {
+  const { round, lobby, nextRound, finishGame, players, createTableBoard, newGame, tableBoard, startGame } = useGameContext()
+  const { phases, totalRounds } = GAMECONFIG
+  const [phaseIdx, setPhaseIdx] = useState<number>(0)
+  const [time, setTime] = useState<number>(phases[0].duration) // Tiempo inicial
 
-  // Maneja el timer principal
-  useEffect(() => {
-    if (waitingNextRound) return
-    if (timer <= 0) {
-      console.log('round terminado', { score, round, players })
-      broadcastEvent('score-boost', {
-        playerId: gameState.currentPlayer?.id,
-        score, //setSCore onEndQuestion en <RoundQuestion /> si no hay mandar 0
-        boost: [],
-        punishments: [],
-      })
-      //guardar en storage
-      setWaitingNextRound(true)
-      setWaitingTimer(2)
-      return
-    }
-    const interval = setInterval(() => {
-      setTimer((prev) => prev - 1)
-    }, 1000)
-    return () => clearInterval(interval)
-  }, [timer])
+  const [gameOver, setGameOver] = useState(false)
 
-  // Maneja el timer de espera entre rondas
+  // Temporizador y transiciones
   useEffect(() => {
-    if (!waitingNextRound) return
-    if (waitingTimer === null) return
-    if (waitingTimer <= 0) {
-      // ir al siguiente round
-      if (round === lobby?.rounds) {
+    if (gameOver) return // tablascore
+
+    if (time <= 0) {
+      // Obtener duración dinámica para la fase actual
+
+      if (phaseIdx < phases.length - 1) {
+        const currentPhase = phases[phaseIdx]
+        const gameTimer = GAMECONFIG.rounds.find((roundItm) => roundItm.id === round)
+        const duration = currentPhase.name === 'playing' ? (gameTimer?.time ?? 0) : currentPhase.duration
+        // Siguientes fases en la misma ronda
+        setPhaseIdx((prevPhase) => prevPhase + 1)
+        setTime(duration)
+      } else if (round < totalRounds) {
+        // Siguiente ronda cuando termina fases, volver a intro
+        nextRound()
+        setPhaseIdx(0)
+        //setScore(0)
+        setTime(phases[0].duration)
+      } else {
+        // Fin del juego
         createTableBoard(players)
         finishGame()
         console.log('Fin del juego', players)
-        //terminar lobby con players
-        newGame({ newLobby: null, keepPlayers: true })
-        onFinishGame()
 
-        //dispara el onFinishGame
-      } else {
-        nextRound()
-        setTimer(initialTime)
-        setWaitingNextRound(false)
-        setWaitingTimer(null)
-        setCompleteRound(false)
-        setScore(5) //restablecer a 0 cuando inicie un nuevo round
+        setGameOver(true) // trigger tableboard
       }
-
       return
     }
-    const interval = setInterval(() => {
-      setWaitingTimer((prev) => (prev !== null ? prev - 1 : null))
-    }, 1000)
-    return () => clearInterval(interval)
-  }, [waitingTimer, waitingNextRound])
 
-  // Eventos de broadcast (puedes expandir según lógica de sincronización)
-  const onNextRound = (payload: BroadcastPayload<{ playerId: string; score: number; boost: string[]; punishments: string[] }>) => {
-    addScore(payload.playerId, payload.score)
-    // trigger boost o punishments o ambos
+    const timer = setInterval(() => setTime(time - 1), 1000)
+    return () => clearInterval(timer)
+  }, [time, phaseIdx, round, gameOver])
+  const onFinishGameRounds = () => {
+    onFinishGame()
+    newGame({ newLobby: null, keepPlayers: true })
   }
-  useEffect(() => {
-    onEvent('score-boost', onNextRound as Handler)
-  }, [])
-  //console.log('players', players)
+  const restartGame = () => {
+    setPhaseIdx(0)
+    setTime(phases[0].duration)
+    startGame()
+    setGameOver(false)
+  }
+  if (gameOver && tableBoard) {
+    return (
+      <section>
+        <ul>
+          {tableBoard.map((player) => (
+            <li key={player.playerId}>
+              {player.name} - {player.score}
+            </li>
+          ))}
+        </ul>
+        <Button onClick={restartGame}>Crear nueva partida</Button>
+        <Button onClick={onFinishGameRounds}>Finalizar juego</Button>
+      </section>
+    )
+  }
 
   return (
     <div>
-      <section>
-        {completeRound ? <h3>Esperando a los demas jugadores, el juego termina en</h3> : <h3> Te quedan</h3>}
-
-        <p>{timer}s</p>
-      </section>
-
       <h2>
-        Round: {round} de {lobby?.rounds}
+        Round: {round} de {lobby?.totalRounds}
       </h2>
-      <Button onClick={() => setCompleteRound((state) => !state)} disabled={completeRound || waitingNextRound}>
-        Completar round
-      </Button>
-      {waitingNextRound && (
+
+      {round >= 1 && <RenderMiniGame gameState={gameState} time={time} phaseIdx={phaseIdx} />}
+      {phases[phaseIdx].name === 'end' && (
         <div>
-          <section>La siguiente partida iniciará en {waitingTimer}s</section>
+          <section>La siguiente partida iniciará en {time}s</section>
         </div>
       )}
     </div>

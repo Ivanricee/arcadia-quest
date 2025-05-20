@@ -88,44 +88,29 @@ const gameData: GameData = {
 
 type Props = {
   timer?: number
-  onFinishGame?: (score: number) => void
+  onFinishMiniGame?: (score: number) => void
 }
 
 export default function SequenceMemory({
-  timer = 30000,
-  onFinishGame = (score) => console.log(`Game finished with score: ${score}`),
+  timer = 30, // Timer in seconds
+  onFinishMiniGame = (score) => console.log(`Game finished with score: ${score}`),
 }: Props) {
   const [currentRound, setCurrentRound] = useState<number>(0)
   const [gameState, setGameState] = useState<'memory' | 'question' | 'finished'>('memory')
   const [score, setScore] = useState<number>(gameData.gameConfig.basePoints)
-  const [timeLeft, setTimeLeft] = useState<number>(timer)
   const [selectedOption, setSelectedOption] = useState<string | null>(null)
   const [answered, setAnswered] = useState<boolean>(false)
+  const [initialTimer] = useState<number>(timer) // Store initial timer value
 
   const totalRounds = gameData.gameConfig.totalRounds
 
+  // Check if timer reaches 0 or game is finished
   useEffect(() => {
-    if (gameState === 'finished') return
-
-    const interval = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 100) {
-          clearInterval(interval)
-          setGameState((gs) => {
-            if (gs !== 'finished') {
-              onFinishGame(score)
-              return 'finished'
-            }
-            return gs
-          })
-          return 0
-        }
-        return prev - 100
-      })
-    }, 100)
-
-    return () => clearInterval(interval)
-  }, [gameState, score, onFinishGame])
+    if (timer <= 0 && gameState !== 'finished') {
+      setGameState('finished')
+      onFinishMiniGame(score)
+    }
+  }, [timer, gameState, score, onFinishMiniGame])
 
   const handleOptionSelect = (option: string) => {
     if (answered) return
@@ -146,7 +131,7 @@ export default function SequenceMemory({
         setAnswered(false)
       } else {
         setGameState('finished')
-        onFinishGame(score + (isCorrect ? gameData.gameConfig.points.correct : gameData.gameConfig.points.incorrect))
+        onFinishMiniGame(score + (isCorrect ? gameData.gameConfig.points.correct : gameData.gameConfig.points.incorrect))
       }
     }, 1000)
   }
@@ -155,11 +140,12 @@ export default function SequenceMemory({
     setGameState('question')
   }
 
-  const timerPercentage = (timeLeft / timer) * 100
+  // Calculate timer percentage based on timer prop and initial timer
+  const timerPercentage = (timer / initialTimer) * 100
 
   if (gameState === 'finished') {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center space-y-6 bg-black p-6 font-mono text-green-400">
+      <div className="meter flex h-full w-full flex-col items-center justify-center space-y-6 bg-black p-6 font-mono text-green-400">
         <h1 className="text-3xl font-bold text-green-500">[ JUEGO TERMINADO ]</h1>
         <div className="text-xl">
           Puntuación final: <span className="text-green-300">{score}</span>

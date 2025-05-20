@@ -1,6 +1,7 @@
 import { useDrag } from 'react-dnd'
 import type { Ref } from 'react'
 import { Logo } from '../conf'
+import Image from 'next/image'
 
 /*interface Logo {
   id: string
@@ -31,7 +32,7 @@ export function DraggableObject({ logo, isMatched }: DraggableObjectProps) {
       } ${isMatched ? 'cursor-not-allowed opacity-50' : ''}`}
       aria-label={`Arrastrar logo ${logo.description}`}
     >
-      <img
+      <Image
         src={logo.url}
         alt={logo.description}
         className={`h-full w-full object-contain ${isDragging ? 'border-2 border-yellow-400' : ''} ${isMatched ? 'grayscale' : ''}`}

@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useDrop } from 'react-dnd'
 import React from 'react'
 import { Logo } from '../conf'
+import Image from 'next/image'
 
 /*interface Logo {
   url: string
@@ -68,7 +69,7 @@ export function DropTarget({ name, correctLogoId, onDrop, hasLogo, matchedLogo, 
       <p className="mb-2 text-xl font-bold text-green-400">{name}</p>
       {hasLogo && (
         // Si usas Next.js, reemplaza por <Image ... /> de next/image
-        <img src={matchedLogo.url} alt={matchedLogo.description || 'Logo seleccionado'} className="h-16 w-16 object-contain" />
+        <Image src={matchedLogo.url} alt={matchedLogo.description || 'Logo seleccionado'} className="h-16 w-16 object-contain" />
       )}
       {!hasLogo && (
         <div className="flex h-16 w-16 items-center justify-center border border-dashed border-green-400">
